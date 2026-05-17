@@ -27,30 +27,33 @@ export default function FavoriteButton({
 
     async function loadFavoriteState() {
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
+        data: { session },
+      } = await supabase.auth.getSession();
 
       if (!isMounted) {
         return;
       }
 
-      if (!user) {
+      if (!session) {
         setIsLoading(false);
         return;
       }
 
-      const { data, error } = await supabase
-        .from("favorites")
-        .select("id")
-        .eq("user_id", user.id)
-        .eq("place_id", placeId)
-        .maybeSingle();
+      const response = await fetch(`/api/favorites?placeId=${placeId}`, {
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
 
       if (!isMounted) {
         return;
       }
 
-      setIsFavorite(Boolean(data && !error));
+      if (response.ok) {
+        const data = (await response.json()) as { favorites?: unknown[] };
+        setIsFavorite(Boolean(data.favorites?.length));
+      }
+
       setIsLoading(false);
     }
 
@@ -66,34 +69,41 @@ export default function FavoriteButton({
     setIsLoading(true);
 
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
 
-    if (!user) {
+    if (!session) {
       router.push(`/login?next=${encodeURIComponent(pathname)}`);
       return;
     }
 
     if (isFavorite) {
-      const { error } = await supabase
-        .from("favorites")
-        .delete()
-        .eq("user_id", user.id)
-        .eq("place_id", placeId);
+      const response = await fetch(`/api/favorites?placeId=${placeId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
 
-      if (error) {
-        setMessage(error.message);
+      if (!response.ok) {
+        const data = (await response.json()) as { message?: string };
+        setMessage(data.message ?? "Chua the bo yeu thich.");
       } else {
         setIsFavorite(false);
       }
     } else {
-      const { error } = await supabase.from("favorites").insert({
-        user_id: user.id,
-        place_id: placeId,
+      const response = await fetch("/api/favorites", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ placeId }),
       });
 
-      if (error) {
-        setMessage(error.message);
+      if (!response.ok) {
+        const data = (await response.json()) as { message?: string };
+        setMessage(data.message ?? "Chua the them yeu thich.");
       } else {
         setIsFavorite(true);
       }

@@ -24,13 +24,15 @@ export type Place = {
   amenities?: string[];
   rating_avg?: number;
   is_active?: boolean;
+  is_featured?: boolean;
+  featured_order?: number;
   created_at?: string;
   place_images?: PlaceImage[];
 };
 
 export type Experience = {
   id: number;
-  user_id: string;
+  user_id?: string | null;
   place_id: number;
   rating: number;
   content: string;

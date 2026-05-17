@@ -54,10 +54,10 @@ export default function FavoritesList() {
     setErrorMessage("");
 
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
 
-    if (!user) {
+    if (!session) {
       setNeedsLogin(true);
       setIsLoading(false);
       return;
@@ -65,20 +65,22 @@ export default function FavoritesList() {
 
     setNeedsLogin(false);
 
-    const { data, error } = await supabase
-      .from("favorites")
-      .select("place_id, places(*, place_images(*))")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
+    const response = await fetch("/api/favorites", {
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+      },
+    });
 
-    if (error) {
-      setErrorMessage(error.message);
+    if (!response.ok) {
+      const data = (await response.json()) as { message?: string };
+      setErrorMessage(data.message ?? "Chua the tai danh sach yeu thich.");
       setPlaces([]);
       setIsLoading(false);
       return;
     }
 
-    const rows = (data ?? []) as unknown as FavoriteRow[];
+    const data = (await response.json()) as { favorites?: FavoriteRow[] };
+    const rows = data.favorites ?? [];
     setPlaces(rows.map(normalizePlace).filter((place): place is Place => Boolean(place)));
     setIsLoading(false);
   }
@@ -95,22 +97,24 @@ export default function FavoritesList() {
 
   async function removeFavorite(placeId: number) {
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
 
-    if (!user) {
+    if (!session) {
       setNeedsLogin(true);
       return;
     }
 
-    const { error } = await supabase
-      .from("favorites")
-      .delete()
-      .eq("user_id", user.id)
-      .eq("place_id", placeId);
+    const response = await fetch(`/api/favorites?placeId=${placeId}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+      },
+    });
 
-    if (error) {
-      setErrorMessage(error.message);
+    if (!response.ok) {
+      const data = (await response.json()) as { message?: string };
+      setErrorMessage(data.message ?? "Chua the bo yeu thich.");
       return;
     }
 

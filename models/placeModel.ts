@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@supabase/supabase-js";
 import type { Place, PlaceImage } from "@/types";
 
 const fallbackPlaces: Place[] = [
@@ -137,22 +137,116 @@ const fallbackPlaceImages = fallbackPlaces.flatMap(
   (place) => place.place_images ?? []
 );
 
-export async function getPlaces() {
-  const { data, error } = await supabase
+const featuredTag = "__featured";
+const featuredOrderPrefix = "__featured_order:";
+
+function decoratePlace(place: Place): Place {
+  const tags = place.tags ?? [];
+  const orderTag = tags.find((tag) => tag.startsWith(featuredOrderPrefix));
+  const featuredOrder = orderTag
+    ? Number(orderTag.replace(featuredOrderPrefix, ""))
+    : undefined;
+
+  return {
+    ...place,
+    is_featured: tags.includes(featuredTag),
+    featured_order:
+      featuredOrder !== undefined &&
+      Number.isInteger(featuredOrder) &&
+      featuredOrder > 0
+        ? featuredOrder
+        : undefined,
+    tags: tags.filter(
+      (tag) => tag !== featuredTag && !tag.startsWith(featuredOrderPrefix)
+    ),
+  };
+}
+
+function decoratePlaces(places: Place[]) {
+  return places.map(decoratePlace);
+}
+
+function getReadClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (supabaseUrl && serviceRoleKey) {
+    return createClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+  }
+
+  if (supabaseUrl && anonKey) {
+    return createClient(supabaseUrl, anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+  }
+
+  return null;
+}
+
+export async function getPlaces(): Promise<Place[]> {
+  const client = getReadClient();
+
+  if (!client) {
+    return decoratePlaces(fallbackPlaces);
+  }
+
+  const { data, error } = await client
     .from("places")
     .select("*, place_images(*)")
     .eq("is_active", true)
     .order("created_at", { ascending: false });
 
   if (error) {
-    throw new Error(error.message);
+    return decoratePlaces(fallbackPlaces);
   }
 
-  return data?.length ? (data as Place[]) : fallbackPlaces;
+  return data?.length ? decoratePlaces(data as Place[]) : decoratePlaces(fallbackPlaces);
+}
+
+export async function getFeaturedPlaces(): Promise<Place[]> {
+  const client = getReadClient();
+
+  if (!client) {
+    return decoratePlaces(fallbackPlaces).slice(0, 5);
+  }
+
+  const { data, error } = await client
+    .from("places")
+    .select("*, place_images(*)")
+    .eq("is_active", true)
+    .contains("tags", [featuredTag])
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    return (await getPlaces()).slice(0, 5);
+  }
+
+  const featuredPlaces = decoratePlaces(data ?? []).sort(
+    (first, second) =>
+      (first.featured_order ?? Number.MAX_SAFE_INTEGER) -
+      (second.featured_order ?? Number.MAX_SAFE_INTEGER)
+  );
+
+  return featuredPlaces.length ? featuredPlaces.slice(0, 5) : (await getPlaces()).slice(0, 5);
 }
 
 export async function getPlaceImages() {
-  const { data, error } = await supabase
+  const client = getReadClient();
+
+  if (!client) {
+    return fallbackPlaceImages;
+  }
+
+  const { data, error } = await client
     .from("place_images")
     .select("*")
     .order("place_id", { ascending: true })
@@ -166,15 +260,20 @@ export async function getPlaceImages() {
 }
 
 export async function getPlaceImagesByPlaceId(placeId: number) {
-  const { data, error } = await supabase
+  const client = getReadClient();
+  const fallbackImages = fallbackPlaceImages.filter(
+    (image) => image.place_id === placeId
+  );
+
+  if (!client) {
+    return fallbackImages;
+  }
+
+  const { data, error } = await client
     .from("place_images")
     .select("*")
     .eq("place_id", placeId)
     .order("sort_order", { ascending: true });
-
-  const fallbackImages = fallbackPlaceImages.filter(
-    (image) => image.place_id === placeId
-  );
 
   if (error) {
     return fallbackImages;
@@ -184,7 +283,19 @@ export async function getPlaceImagesByPlaceId(placeId: number) {
 }
 
 export async function getPlaceById(id: number) {
-  const { data, error } = await supabase
+  const client = getReadClient();
+
+  if (!client) {
+    const fallbackPlace = fallbackPlaces.find((place) => place.id === id);
+
+    if (fallbackPlace) {
+      return decoratePlace(fallbackPlace);
+    }
+
+    throw new Error("Place not found");
+  }
+
+  const { data, error } = await client
     .from("places")
     .select("*, place_images(*)")
     .eq("id", id)
@@ -207,11 +318,17 @@ export async function getPlaceById(id: number) {
     } satisfies Place;
   }
 
-  return data as Place;
+  return decoratePlace(data as Place);
 }
 
 export async function searchPlaces(query: string) {
-  const { data, error } = await supabase
+  const client = getReadClient();
+
+  if (!client) {
+    return fallbackPlaces;
+  }
+
+  const { data, error } = await client
     .from("places")
     .select("*, place_images(*)")
     .eq("is_active", true)

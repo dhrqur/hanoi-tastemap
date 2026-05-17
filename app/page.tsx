@@ -8,8 +8,10 @@ import {
 import Link from "next/link";
 import FavoriteButton from "./components/FavoriteButton";
 import SiteHeader from "./components/SiteHeader";
+import { getFeaturedPlaces } from "@/models/placeModel";
+import type { Place } from "@/types";
 
-const places = [
+const samplePlaces = [
   {
     id: 1,
     name: "Tiệm Cafe Tháng Tư",
@@ -57,6 +59,11 @@ const places = [
   },
 ];
 
+export const dynamic = "force-dynamic";
+
+const fallbackImage =
+  "https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=1200&auto=format&fit=crop";
+
 const districts = ["Ba Đình", "Đống Đa", "Cầu Giấy", "Hoàn Kiếm", "Tây Hồ"];
 
 const quickPrompts = [
@@ -65,7 +72,30 @@ const quickPrompts = [
   "Quán cafe view đẹp quanh Hồ Tây",
 ];
 
-export default function HomePage() {
+function getCoverImage(place: Place) {
+  return (
+    place.place_images?.find((image) => image.is_cover)?.image_url ??
+    place.place_images?.[0]?.image_url ??
+    place.image_url ??
+    fallbackImage
+  );
+}
+
+function formatPrice(place: Place) {
+  if (place.price_min && place.price_max) {
+    return `${place.price_min / 1000}k - ${place.price_max / 1000}k`;
+  }
+
+  if (place.price_min) {
+    return `Tu ${place.price_min / 1000}k`;
+  }
+
+  return "Dang cap nhat";
+}
+
+export default async function HomePage() {
+  const places = await getFeaturedPlaces();
+
   return (
     <main className="min-h-screen bg-[#F7FAF6] text-[#10231A]">
       <SiteHeader />
@@ -204,7 +234,7 @@ export default function HomePage() {
               <Link href={`/places/${place.id}`} className="block">
               <div className="relative h-40 overflow-hidden">
                 <img
-                  src={place.image}
+                  src={getCoverImage(place)}
                   alt={place.name}
                   className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                 />
@@ -219,7 +249,7 @@ export default function HomePage() {
                 </p>
                 <div className="mt-4 flex items-center justify-end">
                   <p className="shrink-0 text-sm font-black text-[#006C32]">
-                    {place.price}
+                    {formatPrice(place)}
                   </p>
                 </div>
               </div>

@@ -37,7 +37,23 @@ export default function LoginForm() {
       return;
     }
 
-    router.push(nextPath);
+    window.alert("Đăng nhập thành công.");
+    let destination = nextPath;
+    const session = result.data.session;
+
+    if (session && nextPath === "/") {
+      const adminResponse = await fetch("/api/admin/me", {
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (adminResponse.ok) {
+        destination = "/admin";
+      }
+    }
+
+    router.push(destination);
     router.refresh();
   }
 

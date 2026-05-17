@@ -1,7 +1,58 @@
-import { Bookmark, Coffee } from "lucide-react";
+"use client";
+
+import { Bookmark, Coffee, LogOut } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 export default function SiteHeader() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadSession() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!isMounted) {
+        return;
+      }
+
+      setIsLoggedIn(Boolean(session));
+      setIsAuthLoading(false);
+    }
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsLoggedIn(Boolean(session));
+      setIsAuthLoading(false);
+    });
+
+    void loadSession();
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    setIsLoggedIn(false);
+    router.refresh();
+
+    if (pathname === "/favorites" || pathname.startsWith("/admin")) {
+      router.push("/");
+    }
+  }
+
   return (
     <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
       <Link href="/" className="flex items-center gap-3">
@@ -41,12 +92,24 @@ export default function SiteHeader() {
           <Bookmark size={22} />
         </Link>
 
-        <Link
-          href="/login"
-          className="rounded-full bg-[#006C32] px-7 py-3 text-sm font-black text-white shadow-sm transition hover:bg-[#064E3B]"
-        >
-          Đăng nhập
-        </Link>
+        {isLoggedIn ? (
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex items-center gap-2 rounded-full bg-[#006C32] px-7 py-3 text-sm font-black text-white shadow-sm transition hover:bg-[#064E3B]"
+          >
+            <LogOut size={16} />
+            Đăng xuất
+          </button>
+        ) : (
+          <Link
+            href="/login"
+            aria-disabled={isAuthLoading}
+            className="rounded-full bg-[#006C32] px-7 py-3 text-sm font-black text-white shadow-sm transition hover:bg-[#064E3B]"
+          >
+            Đăng nhập
+          </Link>
+        )}
       </div>
     </header>
   );

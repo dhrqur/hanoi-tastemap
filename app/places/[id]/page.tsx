@@ -2,7 +2,6 @@ import {
   Clock,
   MapPin,
   Navigation,
-  UserRound,
   Wallet,
 } from "lucide-react";
 import FavoriteButton from "@/app/components/FavoriteButton";
@@ -10,27 +9,13 @@ import SiteHeader from "@/app/components/SiteHeader";
 import { notFound } from "next/navigation";
 import { getPlaceById, getPlaceImagesByPlaceId } from "@/models/placeModel";
 import type { Place } from "@/types";
+import ExperienceSection from "./ExperienceSection";
 import PlaceImageGallery from "./PlaceImageGallery";
 
 export const dynamic = "force-dynamic";
 
 const fallbackImage =
   "https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=1400&auto=format&fit=crop";
-
-const reviews = [
-  {
-    user: "Minh Anh",
-    time: "2 ngày trước",
-    content:
-      "Không gian sáng, bàn ngồi thoải mái và khá yên tĩnh vào buổi chiều. Mình ghé để làm việc, wifi ổn và nhân viên rất dễ chịu.",
-  },
-  {
-    user: "Quang Huy",
-    time: "1 tuần trước",
-    content:
-      "Đồ uống ổn so với giá, vị trí dễ tìm. Cuối tuần hơi đông nên nên đến sớm nếu muốn chọn chỗ đẹp gần cửa sổ.",
-  },
-];
 
 type PlacePageProps = {
   params: Promise<{ id: string }>;
@@ -166,52 +151,7 @@ export default async function PlaceDetailPage({ params }: PlacePageProps) {
           </aside>
         </div>
 
-        <section className="mt-8 rounded-[2rem] bg-white p-6 shadow-sm md:p-7">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h2 className="text-2xl font-black text-slate-950">
-                Trải nghiệm từ người đã đi
-              </h2>
-              <p className="mt-1 text-sm font-medium text-slate-500">
-                Góc nhìn thực tế để bạn chọn chỗ hợp gu hơn.
-              </p>
-            </div>
-
-            <button className="rounded-2xl bg-emerald-50 px-5 py-3 text-sm font-black text-emerald-800 hover:bg-emerald-100">
-              Chia sẻ trải nghiệm của bạn
-            </button>
-          </div>
-
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {reviews.map((review) => (
-              <article
-                key={review.user}
-                className="rounded-3xl border border-slate-100 bg-slate-50 p-5"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-emerald-800 shadow-sm">
-                      <UserRound size={18} />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-black text-slate-900">
-                        {review.user}
-                      </h3>
-                      <p className="text-xs font-semibold text-slate-400">
-                        {review.time}
-                      </p>
-                    </div>
-                  </div>
-
-                </div>
-
-                <p className="mt-4 text-sm font-medium leading-6 text-slate-600">
-                  {review.content}
-                </p>
-              </article>
-            ))}
-          </div>
-        </section>
+        <ExperienceSection placeId={place.id} />
       </section>
     </main>
   );
